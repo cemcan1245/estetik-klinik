@@ -1669,9 +1669,12 @@ function renderRecentProcs(){
   }
   let html='<div style="padding-bottom:20px">';
   procs.forEach(proc=>{
+    const kindBadge=proc.kind==='control'
+      ?`<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;background:#e8f5e9;color:#2e7d32;margin-right:5px">Kontrol</span>`
+      :`<span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;background:#e3f2fd;color:#1565c0;margin-right:5px">Yeni</span>`;
     html+=`<div class="rp-item">
       <div class="rp-date">${formatDate(proc.date)}</div>
-      <div style="flex:1"><div class="rp-proc">${getProcDisplayLabel(proc)}</div>
+      <div style="flex:1"><div class="rp-proc">${kindBadge}${getProcDisplayLabel(proc)}</div>
       <div class="rp-name">${proc.patientName||'—'}</div></div>
     </div>`;
   });
