@@ -267,8 +267,13 @@ textarea.fc{resize:none;min-height:75px}
 <!-- ====== TAB 4: KOZMETİK ====== -->
 <div id="page-kozmetik" class="page">
   <div class="ph"><div class="ph-inner"><h1>Kozmetik</h1></div></div>
-  <div class="scroll" id="kozmetik-list" style="flex:1"></div>
-  <div class="fab-area">
+  <div class="seg">
+    <button class="sbtn active" id="kzbtn-urunler" onclick="setKozView('urunler',this)">Ürünler</button>
+    <button class="sbtn" id="kzbtn-satislar" onclick="setKozView('satislar',this)">Son Satışlar</button>
+  </div>
+  <div id="kozmetik-list" class="scroll" style="flex:1"></div>
+  <div id="koz-satislar-list" class="scroll" style="flex:1;display:none"></div>
+  <div class="fab-area" id="koz-fab">
     <button class="btn btn-p btn-full" onclick="openKozCatModal()">+ Alt Başlık Ekle</button>
   </div>
 </div>
@@ -1290,6 +1295,25 @@ function openPatientFile(pid,mode){
   } else {
     html+='<div style="padding:16px 14px;color:var(--tl);font-size:13px">Henüz işlem kaydı yok</div>';
   }
+  // Kozmetik satış geçmişi
+  const kozSalesOfPat=(db.kozSales||[]).filter(s=>s.patientId===pid).sort((a,b)=>b.date.localeCompare(a.date));
+  html+=`<div class="sec-lbl">Kozmetik Satışlar (${kozSalesOfPat.length})</div>`;
+  if(kozSalesOfPat.length){
+    kozSalesOfPat.forEach(sale=>{
+      const itemNames=sale.items.map(i=>`${i.prodName}${i.qty>1?' ×'+i.qty:''}`).join(' · ');
+      html+=`<div class="hist-item" style="cursor:default">
+        <div class="hist-top">
+          <div class="hist-proc">💄 ${sale.items.map(i=>i.catName).filter((v,i,a)=>a.indexOf(v)===i).join(', ')}</div>
+          <div class="hist-price">₺${Number(sale.total).toLocaleString('tr-TR',{maximumFractionDigits:0})}</div>
+        </div>
+        <div class="hist-date">${formatDate(sale.date)}${sale.notes?' · '+sale.notes:''}</div>
+        <div style="font-size:11px;color:var(--tl);margin-top:2px">${itemNames}</div>
+      </div>`;
+    });
+  } else {
+    html+='<div style="padding:12px 14px;color:var(--tl);font-size:13px">Henüz kozmetik satışı yok</div>';
+  }
+
   html+='<div style="height:10px"></div>';
   document.getElementById('pfile-body').innerHTML=html;
 
@@ -1303,6 +1327,7 @@ function openPatientFile(pid,mode){
         <button class="btn btn-p" style="flex:1" onclick="closeModal('ov-patient-file');openProcForPatient('${pid}')">➕ Yeni İşlem</button>
         <button class="btn btn-sec" style="flex:1" onclick="closeModal('ov-patient-file');openControlForPatient('${pid}')">🔄 Kontrol</button>
       </div>
+      <button class="btn btn-sec btn-full" style="margin-bottom:8px;background:#fce4ec;color:#c0446e" onclick="closeModal('ov-patient-file');openKozSatis('${pid}')">💄 Kozmetik Satış</button>
       <button class="btn btn-ghost btn-full" onclick="closeModal('ov-patient-file')">Kapat</button>`;
   }
   document.getElementById('pfile-footer').innerHTML=footerHtml;
@@ -3054,7 +3079,49 @@ function saveKozSatis(){
 }
 
 // ==================== KOZMETİK ====================
+let kozView='urunler';
+
+function setKozView(v,btn){
+  kozView=v;
+  document.querySelectorAll('#page-kozmetik .sbtn').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  document.getElementById('kozmetik-list').style.display=v==='urunler'?'':'none';
+  document.getElementById('koz-satislar-list').style.display=v==='satislar'?'':'none';
+  document.getElementById('koz-fab').style.display=v==='urunler'?'':'none';
+  if(v==='urunler') renderKozmetikUrunler();
+  else renderKozSonSatislar();
+}
+
 function renderKozmetik(){
+  if(kozView==='urunler') renderKozmetikUrunler();
+  else renderKozSonSatislar();
+}
+
+function renderKozSonSatislar(){
+  const el=document.getElementById('koz-satislar-list');
+  if(!el) return;
+  const sales=(db.kozSales||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
+  if(!sales.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">🧾</div><p>Henüz kozmetik satışı yapılmadı</p></div>';
+    return;
+  }
+  el.innerHTML=sales.map(sale=>`
+    <div class="hist-item" style="cursor:default">
+      <div class="hist-top">
+        <div style="flex:1">
+          <div class="hist-proc" style="font-size:14px;font-weight:700">${sale.patientName||'—'}</div>
+          <div style="font-size:12px;color:var(--tl);margin-top:2px">${sale.items.map(i=>`${i.prodName}${i.qty>1?' ×'+i.qty:''}`).join(' · ')}</div>
+        </div>
+        <div>
+          <div class="hist-price">₺${Number(sale.total).toLocaleString('tr-TR',{maximumFractionDigits:0})}</div>
+          <div class="hist-date" style="text-align:right">${formatDate(sale.date)}</div>
+        </div>
+      </div>
+      ${sale.notes?`<div style="font-size:12px;color:var(--tl);margin-top:4px">📝 ${sale.notes}</div>`:''}
+    </div>`).join('');
+}
+
+function renderKozmetikUrunler(){
   const el=document.getElementById('kozmetik-list');
   if(!el) return;
   if(!db.kozmetik||!db.kozmetik.length){
