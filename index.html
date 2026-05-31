@@ -598,6 +598,31 @@ textarea.fc{resize:none;min-height:75px}
 </div>
 </div>
 
+<!-- Kozmetik Satış Modal -->
+<div class="overlay" id="ov-koz-satis">
+<div class="modal">
+  <div class="mdrag"></div>
+  <div class="mhead">
+    <div class="mtitle" id="koz-satis-title">Kozmetik Satış</div>
+    <button class="mclose" onclick="closeModal('ov-koz-satis')">×</button>
+  </div>
+  <div class="mbody" style="padding:0">
+    <input type="hidden" id="koz-satis-pid">
+    <div id="koz-satis-body" style="padding-bottom:4px"></div>
+    <div style="padding:10px 14px;border-top:1px solid var(--b);background:#f8fafc;display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:13px;color:var(--tl);font-weight:600">Toplam</span>
+      <span id="koz-satis-total" style="font-size:18px;font-weight:800;color:var(--p)">₺0</span>
+    </div>
+    <div style="padding:10px 14px">
+      <div class="fg"><label class="fl">Not</label><textarea class="fc" id="koz-satis-notes" placeholder="Satış notu..." rows="2"></textarea></div>
+    </div>
+  </div>
+  <div class="mfooter">
+    <button class="btn btn-p btn-full" onclick="saveKozSatis()">💾 Kaydet</button>
+  </div>
+</div>
+</div>
+
 <!-- Kozmetik — Alt Başlık Modal -->
 <div class="overlay" id="ov-koz-cat">
 <div class="modal" style="max-height:40vh">
@@ -642,7 +667,7 @@ textarea.fc{resize:none;min-height:75px}
 const SUPABASE_URL='https://wefyszgipfxrhpoldabd.supabase.co';
 const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndlZnlzemdpcGZ4cmhwb2xkYWJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkzODA0NDIsImV4cCI6MjA5NDk1NjQ0Mn0.cRaiekCsyzmZqogYIgWSHJ2asCan9wheHijYTx4vkOI';
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-const SB_KEYS=['patients','appointments','procedures','products','consumables','settings','fiyatTemplates','cats','kozmetik'];
+const SB_KEYS=['patients','appointments','procedures','products','consumables','settings','fiyatTemplates','cats','kozmetik','kozSales'];
 
 function setSyncStatus(s){
   const el=document.getElementById('sync-dot');
@@ -676,7 +701,7 @@ async function syncFromSupabase(){
     data.forEach(row=>sbMap[row.key]=row.value);
     let changed=false;
     // Dizi türleri: local + remote birleştir, veri kaybı olmasın
-    ['patients','appointments','procedures'].forEach(k=>{
+    ['patients','appointments','procedures','kozSales'].forEach(k=>{
       const merged=mergeArr(db[k]||[],sbMap[k]||[]);
       if(JSON.stringify(merged)!==JSON.stringify(db[k])){db[k]=merged;changed=true;}
     });
@@ -809,6 +834,7 @@ let db = {
   patients:[],appointments:[],procedures:[],
   products:[],consumables:[],cats:[],
   kozmetik:[],
+  kozSales:[],
   settings:{pin:'1234',euroRate:40,laborMult:1,sarfCost:0},
   fiyatTemplates:{}
 };
@@ -831,11 +857,13 @@ function loadDB(){
     db.cats.forEach(c=>{if(c.direct===undefined)c.direct=c.subs.length===0;});
     const skoz=localStorage.getItem('ek_kozmetik');
     db.kozmetik=skoz?JSON.parse(skoz):[];
+    const sks=localStorage.getItem('ek_kozSales');
+    db.kozSales=sks?JSON.parse(sks):[];
   }catch(e){}
 }
 
 function saveDB(...keys){
-  if(!keys.length) keys=['patients','appointments','procedures','products','consumables','settings','fiyatTemplates','cats','kozmetik'];
+  if(!keys.length) keys=['patients','appointments','procedures','products','consumables','settings','fiyatTemplates','cats','kozmetik','kozSales'];
   keys.forEach(k=>{
     try{
       const val=k==='fiyatTemplates'?db.fiyatTemplates:db[k];
@@ -1183,6 +1211,7 @@ function showPatientMenu(e,pid){
     <div class="popup-item" onclick="openPatientFile('${pid}','preview')">👁 Önizleme</div>
     <div class="popup-item" onclick="openPatientFile('${pid}','new')">➕ Yeni İşlem</div>
     <div class="popup-item" onclick="openControlForPatient('${pid}')">🔄 Kontrol</div>
+    <div class="popup-item" onclick="openKozSatis('${pid}')">💄 Kozmetik Satış</div>
     <div class="popup-item" style="color:#e74c3c" onclick="deletePatient('${pid}')">🗑 Sil</div>
   `;
   const r=e.currentTarget.getBoundingClientRect();
@@ -2925,6 +2954,103 @@ document.querySelectorAll('.overlay').forEach(ov=>{
 
 function closeAllPopups(){
   document.querySelectorAll('.popup').forEach(p=>p.remove());
+}
+
+// ==================== KOZMETİK SATIŞ ====================
+function openKozSatis(pid){
+  closeAllPopups();
+  const patient=db.patients.find(p=>p.id===pid);
+  if(!patient) return;
+  document.getElementById('koz-satis-pid').value=pid;
+  document.getElementById('koz-satis-title').textContent='💄 Kozmetik Satış — '+patient.name;
+  document.getElementById('koz-satis-notes').value='';
+  renderKozSatisBody();
+  openModal('ov-koz-satis');
+}
+
+function renderKozSatisBody(){
+  const el=document.getElementById('koz-satis-body');
+  if(!db.kozmetik||!db.kozmetik.length){
+    el.innerHTML='<div class="empty" style="padding:32px 20px"><div class="empty-icon">💄</div><p>Kozmetik sekmesinde henüz ürün eklenmedi</p></div>';
+    return;
+  }
+  el.innerHTML=db.kozmetik.map((cat,ci)=>`
+    <div style="border-bottom:1px solid var(--b)">
+      <div class="acc-head" style="padding:12px 14px" onclick="toggleKozSatisCat('ks-body-${ci}',this)">
+        <div class="acc-icon" style="width:28px;height:28px;font-size:15px">💄</div>
+        <div class="acc-title" style="font-size:14px">${cat.name}</div>
+        <span class="acc-arrow">▾</span>
+      </div>
+      <div id="ks-body-${ci}" class="acc-body open">
+        ${cat.products&&cat.products.length?cat.products.map(p=>`
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 14px 10px 28px;border-top:1px solid var(--b);background:#fafbfc">
+            <input type="checkbox" id="ksp-${p.id}" style="width:17px;height:17px;accent-color:var(--p);cursor:pointer;flex-shrink:0"
+              onchange="kozSatisCalcTotal()">
+            <label for="ksp-${p.id}" style="flex:1;font-size:13px;cursor:pointer">${p.name}</label>
+            <input type="number" id="ksq-${p.id}" value="1" min="1" step="1"
+              style="width:46px;padding:5px 6px;border:1.5px solid var(--b);border-radius:7px;font-size:13px;text-align:center;background:#fff;outline:none"
+              oninput="kozSatisCalcTotal()" onclick="this.select()">
+            <input type="number" id="ksc-${p.id}" value="${p.price||0}" min="0"
+              style="width:80px;padding:5px 8px;border:1.5px solid var(--b);border-radius:7px;font-size:13px;text-align:right;background:#fff;outline:none"
+              placeholder="₺" oninput="kozSatisCalcTotal()" onclick="this.select()">
+          </div>`).join(''):'<div style="padding:10px 14px 10px 28px;color:var(--tl);font-size:13px">Ürün eklenmemiş</div>'}
+      </div>
+    </div>`).join('');
+  kozSatisCalcTotal();
+}
+
+function toggleKozSatisCat(bodyId,head){
+  const body=document.getElementById(bodyId);
+  const arrow=head.querySelector('.acc-arrow');
+  if(!body) return;
+  const open=body.classList.toggle('open');
+  body.style.display=open?'block':'none';
+  if(arrow) arrow.classList.toggle('open',open);
+}
+
+function kozSatisCalcTotal(){
+  let total=0;
+  db.kozmetik.forEach(cat=>{
+    (cat.products||[]).forEach(p=>{
+      const cb=document.getElementById('ksp-'+p.id);
+      if(cb&&cb.checked){
+        const qty=parseInt(document.getElementById('ksq-'+p.id)?.value)||1;
+        const price=parseFloat(document.getElementById('ksc-'+p.id)?.value)||0;
+        total+=qty*price;
+      }
+    });
+  });
+  const el=document.getElementById('koz-satis-total');
+  if(el) el.textContent='₺'+total.toLocaleString('tr-TR',{maximumFractionDigits:0});
+}
+
+function saveKozSatis(){
+  const pid=document.getElementById('koz-satis-pid').value;
+  const patient=db.patients.find(p=>p.id===pid);
+  const items=[];
+  db.kozmetik.forEach(cat=>{
+    (cat.products||[]).forEach(p=>{
+      const cb=document.getElementById('ksp-'+p.id);
+      if(cb&&cb.checked){
+        const qty=parseInt(document.getElementById('ksq-'+p.id)?.value)||1;
+        const price=parseFloat(document.getElementById('ksc-'+p.id)?.value)||0;
+        items.push({catName:cat.name,prodName:p.name,qty,price,total:qty*price});
+      }
+    });
+  });
+  if(!items.length){showToast('En az bir ürün seçin');return;}
+  const total=items.reduce((s,i)=>s+i.total,0);
+  const notes=document.getElementById('koz-satis-notes').value.trim();
+  db.kozSales.push({
+    id:'ks_'+uid(),
+    patientId:pid,
+    patientName:patient?patient.name:'',
+    date:dateStr(new Date()),
+    items,total,notes
+  });
+  saveDB('kozSales');
+  closeModal('ov-koz-satis');
+  showToast('✓ Kozmetik satışı kaydedildi — ₺'+total.toLocaleString('tr-TR',{maximumFractionDigits:0}));
 }
 
 // ==================== KOZMETİK ====================
