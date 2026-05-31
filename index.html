@@ -613,6 +613,7 @@ textarea.fc{resize:none;min-height:75px}
   </div>
   <div class="mbody" style="padding:0">
     <input type="hidden" id="koz-satis-pid">
+    <input type="hidden" id="koz-satis-id">
     <div id="koz-satis-body" style="padding-bottom:4px"></div>
     <div style="padding:10px 14px;border-top:1px solid var(--b);background:#f8fafc;display:flex;align-items:center;justify-content:space-between">
       <span style="font-size:13px;color:var(--tl);font-weight:600">Toplam</span>
@@ -1308,6 +1309,10 @@ function openPatientFile(pid,mode){
         </div>
         <div class="hist-date">${formatDate(sale.date)}${sale.notes?' · '+sale.notes:''}</div>
         <div style="font-size:11px;color:var(--tl);margin-top:2px">${itemNames}</div>
+        <div style="display:flex;gap:6px;margin-top:8px">
+          <button class="btn btn-sec btn-xs" onclick="editKozSaleFromFile('${sale.id}','${pid}')">✏ Düzenle</button>
+          <button class="btn btn-err btn-xs" onclick="deleteKozSaleFromFile('${sale.id}','${pid}')">✕ Sil</button>
+        </div>
       </div>`;
     });
   } else {
@@ -2985,23 +2990,27 @@ function closeAllPopups(){
 }
 
 // ==================== KOZMETİK SATIŞ ====================
-function openKozSatis(pid){
+function openKozSatis(pid, existingSale){
   closeAllPopups();
   const patient=db.patients.find(p=>p.id===pid);
   if(!patient) return;
   document.getElementById('koz-satis-pid').value=pid;
+  document.getElementById('koz-satis-id').value=existingSale?existingSale.id:'';
   document.getElementById('koz-satis-title').textContent='💄 Kozmetik Satış — '+patient.name;
-  document.getElementById('koz-satis-notes').value='';
-  renderKozSatisBody();
+  document.getElementById('koz-satis-notes').value=existingSale?existingSale.notes||'':'';
+  renderKozSatisBody(existingSale);
   openModal('ov-koz-satis');
 }
 
-function renderKozSatisBody(){
+function renderKozSatisBody(existingSale){
   const el=document.getElementById('koz-satis-body');
   if(!db.kozmetik||!db.kozmetik.length){
     el.innerHTML='<div class="empty" style="padding:32px 20px"><div class="empty-icon">💄</div><p>Kozmetik sekmesinde henüz ürün eklenmedi</p></div>';
     return;
   }
+  // Mevcut satıştan ürünleri indexle (düzenleme modu)
+  const existMap={};
+  if(existingSale) existingSale.items.forEach(i=>existMap[i.prodName+'__'+i.catName]={qty:i.qty,price:i.price});
   el.innerHTML=db.kozmetik.map((cat,ci)=>`
     <div style="border-bottom:1px solid var(--b)">
       <div class="acc-head" style="padding:12px 14px" onclick="toggleKozSatisCat('ks-body-${ci}',this)">
@@ -3010,18 +3019,24 @@ function renderKozSatisBody(){
         <span class="acc-arrow">▾</span>
       </div>
       <div id="ks-body-${ci}" class="acc-body open">
-        ${cat.products&&cat.products.length?cat.products.map(p=>`
+        ${cat.products&&cat.products.length?cat.products.map(p=>{
+          const eKey=p.name+'__'+cat.name;
+          const eVal=existMap[eKey];
+          const chk=eVal?'checked':'';
+          const qty=eVal?eVal.qty:1;
+          const price=eVal!=null?eVal.price:(p.price||0);
+          return `
           <div style="display:flex;align-items:center;gap:10px;padding:10px 14px 10px 28px;border-top:1px solid var(--b);background:#fafbfc">
-            <input type="checkbox" id="ksp-${p.id}" style="width:17px;height:17px;accent-color:var(--p);cursor:pointer;flex-shrink:0"
+            <input type="checkbox" id="ksp-${p.id}" ${chk} style="width:17px;height:17px;accent-color:var(--p);cursor:pointer;flex-shrink:0"
               onchange="kozSatisCalcTotal()">
             <label for="ksp-${p.id}" style="flex:1;font-size:13px;cursor:pointer">${p.name}</label>
-            <input type="number" id="ksq-${p.id}" value="1" min="1" step="1"
+            <input type="number" id="ksq-${p.id}" value="${qty}" min="1" step="1"
               style="width:46px;padding:5px 6px;border:1.5px solid var(--b);border-radius:7px;font-size:13px;text-align:center;background:#fff;outline:none"
               oninput="kozSatisCalcTotal()" onclick="this.select()">
-            <input type="number" id="ksc-${p.id}" value="${p.price||0}" min="0"
+            <input type="number" id="ksc-${p.id}" value="${price}" min="0"
               style="width:80px;padding:5px 8px;border:1.5px solid var(--b);border-radius:7px;font-size:13px;text-align:right;background:#fff;outline:none"
               placeholder="₺" oninput="kozSatisCalcTotal()" onclick="this.select()">
-          </div>`).join(''):'<div style="padding:10px 14px 10px 28px;color:var(--tl);font-size:13px">Ürün eklenmemiş</div>'}
+          </div>`;}).join(''):'<div style="padding:10px 14px 10px 28px;color:var(--tl);font-size:13px">Ürün eklenmemiş</div>'}
       </div>
     </div>`).join('');
   kozSatisCalcTotal();
@@ -3054,6 +3069,7 @@ function kozSatisCalcTotal(){
 
 function saveKozSatis(){
   const pid=document.getElementById('koz-satis-pid').value;
+  const saleId=document.getElementById('koz-satis-id').value;
   const patient=db.patients.find(p=>p.id===pid);
   const items=[];
   db.kozmetik.forEach(cat=>{
@@ -3069,16 +3085,32 @@ function saveKozSatis(){
   if(!items.length){showToast('En az bir ürün seçin');return;}
   const total=items.reduce((s,i)=>s+i.total,0);
   const notes=document.getElementById('koz-satis-notes').value.trim();
-  db.kozSales.push({
-    id:'ks_'+uid(),
-    patientId:pid,
-    patientName:patient?patient.name:'',
-    date:dateStr(new Date()),
-    items,total,notes
-  });
+  if(saleId){
+    const sale=db.kozSales.find(s=>s.id===saleId);
+    if(sale) Object.assign(sale,{items,total,notes});
+  } else {
+    db.kozSales.push({id:'ks_'+uid(),patientId:pid,patientName:patient?patient.name:'',date:dateStr(new Date()),items,total,notes});
+  }
   saveDB('kozSales');
   closeModal('ov-koz-satis');
-  showToast('✓ Kozmetik satışı kaydedildi — ₺'+total.toLocaleString('tr-TR',{maximumFractionDigits:0}));
+  renderKozSonSatislar();
+  if(currentPatientId) renderPatientFile(currentPatientId,'view');
+  showToast('✓ '+(saleId?'Kozmetik satışı güncellendi':'Kozmetik satışı kaydedildi')+' — ₺'+total.toLocaleString('tr-TR',{maximumFractionDigits:0}));
+}
+
+function editKozSaleFromFile(saleId,pid){
+  const sale=db.kozSales.find(s=>s.id===saleId);
+  if(!sale) return;
+  openKozSatis(pid,sale);
+}
+
+function deleteKozSaleFromFile(saleId,pid){
+  if(!confirm('Bu kozmetik satış kaydı silinecek. Emin misiniz?')) return;
+  db.kozSales=db.kozSales.filter(s=>s.id!==saleId);
+  saveDB('kozSales');
+  renderKozSonSatislar();
+  renderPatientFile(pid,'view');
+  showToast('Kozmetik satışı silindi');
 }
 
 // ==================== KOZMETİK ====================
