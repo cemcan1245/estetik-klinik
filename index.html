@@ -1770,6 +1770,7 @@ function updateProcRecordProducts(){
   let html='<div style="background:#f0f7fa;border-radius:8px;margin-bottom:4px;overflow:hidden">';
   html+='<div style="padding:8px 14px 4px;font-size:11px;font-weight:700;color:var(--tl);text-transform:uppercase;letter-spacing:.5px">Kullanılan Ürünler</div>';
   products.forEach(prod=>{
+    const isBotoksProd=prod.cat==='botoks';
     const u=(prod.unit==='cc'?'ml':prod.unit)||'adet';
     procProdUnits[prod.id]=u;
     html+=`<div class="pr-row">
@@ -1778,6 +1779,7 @@ function updateProcRecordProducts(){
       <div class="utg">
         <button class="utg-btn${u==='adet'?' sel':''}" id="pru-${prod.id}-adet" onclick="setProcProdUnit('${prod.id}','adet')">adet</button>
         <button class="utg-btn${u==='ml'?' sel':''}" id="pru-${prod.id}-ml" onclick="setProcProdUnit('${prod.id}','ml')">ml</button>
+        ${isBotoksProd?`<button class="utg-btn${u==='ünite'?' sel':''}" id="pru-${prod.id}-ünite" onclick="setProcProdUnit('${prod.id}','ünite')">ünite</button>`:''}
       </div>
     </div>`;
   });
@@ -1787,7 +1789,7 @@ function updateProcRecordProducts(){
 
 function setProcProdUnit(prodId,unit){
   procProdUnits[prodId]=unit;
-  ['adet','ml'].forEach(u=>{
+  ['adet','ml','ünite'].forEach(u=>{
     const btn=document.getElementById('pru-'+prodId+'-'+u);
     if(btn) btn.classList.toggle('sel',u===unit);
   });
