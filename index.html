@@ -1980,12 +1980,6 @@ function saveProcRecord(){
     db.appointments.push({id:uid(),patientName,procedure:'Botoks Kontrol',date:dateStr(d),time:'10:00',notes:'Botoks kontrol randevusu (otomatik)'});
     saveDB('appointments');
     showToast('İşlem kaydedildi — '+formatDate(dateStr(d))+' tarihine Botoks Kontrol randevusu eklendi ✓');
-  } else if(isBotoks&&kind==='control'){
-    const d=new Date(date+'T00:00:00');
-    d.setDate(d.getDate()+14);
-    db.appointments.push({id:uid(),patientName,procedure:'Botoks Kontrol Foto',date:dateStr(d),time:'10:00',notes:'Botoks kontrol fotoğraf randevusu (otomatik)'});
-    saveDB('appointments');
-    showToast('Kontrol kaydedildi — '+formatDate(dateStr(d))+' tarihine Botoks Kontrol Foto randevusu eklendi ✓');
   } else {
     showToast(kind==='control'?'Kontrol kaydedildi':'İşlem kaydedildi');
   }
