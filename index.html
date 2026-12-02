@@ -755,7 +755,8 @@ const CATS = [
   {id:'sivi-yuz',name:'Sıvı Yüz Germe',icon:'🌊',subs:[]},
   {id:'ip-aski',name:'İp Askı',icon:'🧵',subs:[]},
   {id:'lipoliz',name:'Lipoliz',icon:'🔥',subs:['Gıdı','Göbek','Bacak','Kol','Diğer']},
-  {id:'iv',name:'İV Tedaviler',icon:'🩸',subs:[]}
+  {id:'iv',name:'İV Tedaviler',icon:'🩸',subs:[]},
+  {id:'proloterapi',name:'Proloterapi',icon:'🩹',subs:[]}
 ];
 
 const DEFAULT_PRODUCTS = [
@@ -792,7 +793,10 @@ const DEFAULT_PRODUCTS = [
   {id:'infinity',name:'İnfinity Cocktail',cat:'iv',unit:'adet',price:0},
   {id:'glutatyon',name:'Glutatyon',cat:'iv',unit:'adet',price:0},
   {id:'alfa-lipoik',name:'Alfa Lipoik Asit',cat:'iv',unit:'adet',price:0},
-  {id:'collagen-booster',name:'Collagen Booster',cat:'iv',unit:'adet',price:0}
+  {id:'collagen-booster',name:'Collagen Booster',cat:'iv',unit:'adet',price:0},
+  {id:'prolo-dextrose',name:'Dekstroz',cat:'proloterapi',unit:'adet',price:0},
+  {id:'prolo-prp',name:'PRP',cat:'proloterapi',unit:'adet',price:0},
+  {id:'prolo-ozon',name:'Ozon',cat:'proloterapi',unit:'adet',price:0}
 ];
 
 const DEFAULT_CONSUMABLES = [
@@ -823,7 +827,8 @@ const PROD_CATS = [
   {id:'dolgu',name:'Dolgu',icon:'💧'},
   {id:'sivi-yuz',name:'Sıvı Yüz Germe',icon:'🌊'},
   {id:'lipoliz',name:'Lipoliz',icon:'🔥'},
-  {id:'iv',name:'İV Tedaviler',icon:'🩸'}
+  {id:'iv',name:'İV Tedaviler',icon:'🩸'},
+  {id:'proloterapi',name:'Proloterapi',icon:'🩹'}
 ];
 
 // Sub → product-category mapping for proc picker & product display
@@ -2570,7 +2575,7 @@ function renderMaliyetUrunler(){
       </div>
       <div class="acc-body open">`;
     prods.forEach(prod=>{
-      const isIV=cat.id==='iv';
+      const isIV=cat.id==='iv'||cat.id==='proloterapi';
       const useEur=isIV&&prod.priceInEuro;
       const tlVal=useEur?((prod.eurPrice||0)*(parseFloat(db.settings.euroRate)||0)).toLocaleString('tr-TR',{maximumFractionDigits:0}):'';
       html+=`<div class="ci">
@@ -3315,7 +3320,10 @@ function migrateDB(){
     {id:'prp-sac',name:'PRP',cat:'mezoterapi-sac',unit:'adet',price:0},
     {id:'prf-sac',name:'PRF',cat:'mezoterapi-sac',unit:'adet',price:0},
     {id:'collagen-booster',name:'Collagen Booster',cat:'iv',unit:'adet',price:0},
-    {id:'voleria-mid',name:'Voleria Mid',cat:'dolgu',unit:'cc',price:0}
+    {id:'voleria-mid',name:'Voleria Mid',cat:'dolgu',unit:'cc',price:0},
+    {id:'prolo-dextrose',name:'Dekstroz',cat:'proloterapi',unit:'adet',price:0},
+    {id:'prolo-prp',name:'PRP',cat:'proloterapi',unit:'adet',price:0},
+    {id:'prolo-ozon',name:'Ozon',cat:'proloterapi',unit:'adet',price:0}
   ].forEach(p=>{if(!db.products.find(x=>x.id===p.id)){db.products.push({...p});changed=true;}});
   // Dolgu subs migration
   const dolguCat=db.cats.find(c=>c.id==='dolgu');
