@@ -765,7 +765,7 @@ const CATS = [
   {id:'ip-aski',name:'İp Askı',icon:'🧵',subs:[]},
   {id:'lipoliz',name:'Lipoliz',icon:'🔥',subs:['Gıdı','Göbek','Bacak','Kol','Diğer']},
   {id:'iv',name:'İV Tedaviler',icon:'🩸',subs:[]},
-  {id:'proloterapi',name:'Proloterapi',icon:'🩹',subs:[]}
+  {id:'proloterapi',name:'Proloterapi',icon:'🩹',subs:['Omuz Enjeksiyonu','Diz Enjeksiyonu']}
 ];
 
 const DEFAULT_PRODUCTS = [
@@ -846,6 +846,10 @@ const SUB_PROD_MAP = {
     'Yüz':  ['mezoterapi-yuz'],
     'Saç':  ['mezoterapi-sac'],
     'Skar': ['mezoterapi-yuz','mezoterapi-sac']
+  },
+  'proloterapi': {
+    'Omuz Enjeksiyonu': ['proloterapi'],
+    'Diz Enjeksiyonu':  ['proloterapi']
   }
 };
 
@@ -1858,8 +1862,7 @@ function openProcPicker(target){
     const isDirect=isCatDirect(cat);
     const hasSubs=!isDirect&&cat.subs&&cat.subs.length>0;
     const prods=isDirect?db.products.filter(p=>p.cat===cat.id):[];
-    // proloterapi: kategori tıklanınca tüm ürünler formda görünsün
-    const hasProds=prods.length>0&&cat.id!=='proloterapi';
+    const hasProds=prods.length>0;
 
     if(hasSubs||hasProds){
       // Expandable category
@@ -3373,6 +3376,13 @@ function migrateDB(){
   if(dolguCat&&(!dolguCat.subs||dolguCat.subs.length===0)){
     dolguCat.subs=['Dudak','Zigoma','Temporal','Göz Altı','Nazolabial','Çene','Jawline','Burun','Fullface'];
     dolguCat.direct=false;
+    saveDB('cats');
+  }
+  // Proloterapi subs migration
+  const proloCat=db.cats.find(c=>c.id==='proloterapi');
+  if(proloCat&&(!proloCat.subs||proloCat.subs.length===0)){
+    proloCat.subs=['Omuz Enjeksiyonu','Diz Enjeksiyonu'];
+    proloCat.direct=false;
     saveDB('cats');
   }
   if(changed) saveDB('products');
