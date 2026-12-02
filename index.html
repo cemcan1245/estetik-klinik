@@ -401,6 +401,7 @@ textarea.fc{resize:none;min-height:75px}
         <button class="tg-btn" id="np-loc-serik" onclick="setPatientLocation('Serik')">Serik</button>
         <button class="tg-btn" id="np-loc-diger" onclick="setPatientLocation('Diğer')">Diğer</button>
       </div>
+      <input type="text" class="fc" id="np-loc-custom" placeholder="Yer yazın..." style="display:none;margin-top:8px">
     </div>
     <div class="fg"><label class="fl">Cinsiyet</label>
       <div class="tg-grp">
@@ -1428,6 +1429,8 @@ function openNewPatientModal(){
   document.getElementById('np-complaint').value='';
   // Reset all toggle buttons and detail fields
   npLocation='';
+  document.getElementById('np-loc-custom').value='';
+  document.getElementById('np-loc-custom').style.display='none';
   document.querySelectorAll('#np-form-body .tg-grp').forEach(g=>{
     g.querySelectorAll('.tg-btn').forEach((b,i)=>{
       b.className='tg-btn'+(i===0?' no':'');
@@ -1450,6 +1453,9 @@ function setPatientLocation(loc){
   const map={Gazipaşa:'np-loc-gazipasa',Alanya:'np-loc-alanya',Serik:'np-loc-serik',Diğer:'np-loc-diger'};
   Object.values(map).forEach(id=>document.getElementById(id).className='tg-btn');
   if(npLocation) document.getElementById(map[npLocation]).className='tg-btn yes';
+  const custom=document.getElementById('np-loc-custom');
+  if(npLocation==='Diğer'){custom.style.display='block';}
+  else{custom.style.display='none';custom.value='';}
 }
 
 function openEditPatientModal(p){
@@ -1459,9 +1465,20 @@ function openEditPatientModal(p){
   document.getElementById('np-modal-title').textContent='Hasta Düzenle';
   document.getElementById('np-name').value=p.name||'';
   // Location buttons
+  const stdLocs=['Gazipaşa','Alanya','Serik'];
   const locMap={Gazipaşa:'np-loc-gazipasa',Alanya:'np-loc-alanya',Serik:'np-loc-serik',Diğer:'np-loc-diger'};
   Object.values(locMap).forEach(id=>document.getElementById(id).className='tg-btn');
-  if(npLocation&&locMap[npLocation]) document.getElementById(locMap[npLocation]).className='tg-btn yes';
+  const customEl=document.getElementById('np-loc-custom');
+  if(p.location&&!stdLocs.includes(p.location)){
+    npLocation='Diğer';
+    document.getElementById('np-loc-diger').className='tg-btn yes';
+    customEl.value=p.location==='Diğer'?'':p.location;
+    customEl.style.display='block';
+  } else {
+    if(npLocation&&locMap[npLocation]) document.getElementById(locMap[npLocation]).className='tg-btn yes';
+    customEl.value='';
+    customEl.style.display='none';
+  }
   document.getElementById('np-tc').value=p.tc||'';
   document.getElementById('np-age').value=p.age||'';
   document.getElementById('np-phone').value=p.phone||'';
@@ -1595,7 +1612,7 @@ function savePatient(){
   const pData={
     name,
     gender:npGender,
-    location:npLocation||'',
+    location:npLocation==='Diğer'?(document.getElementById('np-loc-custom').value.trim()||'Diğer'):npLocation||'',
     tc:document.getElementById('np-tc').value.trim(),
     age:document.getElementById('np-age').value,
     phone:document.getElementById('np-phone').value.trim(),
@@ -1841,7 +1858,8 @@ function openProcPicker(target){
     const isDirect=isCatDirect(cat);
     const hasSubs=!isDirect&&cat.subs&&cat.subs.length>0;
     const prods=isDirect?db.products.filter(p=>p.cat===cat.id):[];
-    const hasProds=prods.length>0;
+    // proloterapi: kategori tıklanınca tüm ürünler formda görünsün
+    const hasProds=prods.length>0&&cat.id!=='proloterapi';
 
     if(hasSubs||hasProds){
       // Expandable category
